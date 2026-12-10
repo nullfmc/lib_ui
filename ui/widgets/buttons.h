@@ -359,7 +359,10 @@ protected:
 private:
 	void setText(TextWithEntities &&text);
 	[[nodiscard]] QRect toggleRect() const;
+	[[nodiscard]] QSize toggleSize() const;
 	[[nodiscard]] int textAvailableWidth(int outerw) const;
+	[[nodiscard]] bool material() const;
+	void paintMaterialSwitch(QPainter &p, QRect rect) const;
 
 	const style::SettingsButton &_st;
 	style::margins _padding;
@@ -371,6 +374,19 @@ private:
 	Text::MarkedContext _context;
 
 };
+
+// nanoGram: settings pages in the Material 3 style. A marked page gets
+// the surface container background, its settings buttons are drawn as a
+// segmented list (16px outer corners, 4px inner ones, 2px gaps) and their
+// toggles as Material 3 switches.
+namespace Material {
+
+void MarkPage(not_null<QWidget*> page);
+[[nodiscard]] QWidget *PageOf(const QWidget *widget);
+[[nodiscard]] QColor PageBg();
+[[nodiscard]] QColor CardBg();
+
+} // namespace Material
 
 [[nodiscard]] not_null<RippleButton*> CreateSimpleRectButton(
 	QWidget *parent,

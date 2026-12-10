@@ -14,6 +14,7 @@
 #include "styles/palette.h"
 
 #include <QtGui/QtEvents>
+#include <QtGui/QPainterPath>
 #include <QtCore/QtMath>
 
 namespace Ui {
@@ -84,39 +85,25 @@ void ToggleView::setStyle(const style::Toggle &st) {
 }
 
 void ToggleView::paint(QPainter &p, int left, int top, int outerWidth) {
-	left += _st->border;
-	top += _st->border;
-
-	PainterHighQualityEnabler hq(p);
-	auto toggled = currentAnimationValue();
-	auto fullWidth = _st->diameter + _st->width;
-	auto innerDiameter = _st->diameter - 2 * _st->shift;
-	auto innerRadius = float64(innerDiameter) / 2.;
-	auto toggleLeft = left + anim::interpolate(0, fullWidth - _st->diameter, toggled);
-	auto bgRect = style::rtlrect(left + _st->shift, top + _st->shift, fullWidth - 2 * _st->shift, innerDiameter, outerWidth);
-	auto fgRect = style::rtlrect(toggleLeft, top, _st->diameter, _st->diameter, outerWidth);
-	auto fgBrush = anim::brush(_st->untoggledFg, _st->toggledFg, toggled);
-
-	p.setPen(Qt::NoPen);
-	p.setBrush(fgBrush);
-	p.drawRoundedRect(bgRect, innerRadius, innerRadius);
-
-	auto pen = anim::pen(_st->untoggledFg, _st->toggledFg, toggled);
-	pen.setWidth(_st->border);
-	p.setPen(pen);
-	p.setBrush(anim::brush(_st->untoggledBg, _st->toggledBg, toggled));
-	p.drawEllipse(fgRect);
-
-	if (_locked || _st->xsize > 0) {
-		p.setPen(Qt::NoPen);
-		p.setBrush(fgBrush);
-		if (_locked) {
-			const auto color = anim::color(_st->untoggledFg, _st->toggledFg, toggled);
-			_st->lockIcon.paint(p, toggleLeft, top, outerWidth, color);
-		} else {
-			paintXV(p, toggleLeft, top, outerWidth, toggled, fgBrush);
-		}
-	}
+	// nanoGram: Material 3 switch in the place of the old toggle.
+	const auto size = getSize();
+	const auto rect = QRectF(style::rtlrect(
+		left,
+		top,
+		size.width(),
+		size.height(),
+		outerWidth));
+	const auto height = rect.height() - 2. * _st->shift;
+	const auto width = std::min(rect.width(), height * 52. / 32.);
+	const auto track = QRectF(
+		rect.x() + (rect.width() - width) / 2.,
+		rect.y() + (rect.height() - height) / 2.,
+		width,
+		height);
+	Material::PaintSwitch(p, track, {
+		.toggled = currentAnimationValue(),
+		.disabled = _locked,
+	});
 }
 
 void ToggleView::paintXV(QPainter &p, int left, int top, int outerWidth, float64 toggled, const QBrush &brush) {
@@ -234,27 +221,18 @@ void CheckView::setStyle(const style::Check &st) {
 }
 
 void CheckView::paint(QPainter &p, int left, int top, int outerWidth) {
-	auto toggled = currentAnimationValue();
-	auto pen = _untoggledOverride
-		? anim::pen(*_untoggledOverride, _st->toggledFg, toggled)
-		: anim::pen(_st->untoggledFg, _st->toggledFg, toggled);
-	pen.setWidth(_st->thickness);
-	p.setPen(pen);
-	p.setBrush(anim::brush(
-		_st->bg,
-		(_untoggledOverride
-			? anim::color(*_untoggledOverride, _st->toggledFg, toggled)
-			: anim::color(_st->untoggledFg, _st->toggledFg, toggled)),
-		toggled));
-
-	{
-		PainterHighQualityEnabler hq(p);
-		p.drawRoundedRect(style::rtlrect(QRectF(left, top, _st->diameter, _st->diameter).marginsRemoved(QMarginsF(_st->thickness / 2., _st->thickness / 2., _st->thickness / 2., _st->thickness / 2.)), outerWidth), st::roundRadiusSmall - (_st->thickness / 2.), st::roundRadiusSmall - (_st->thickness / 2.));
-	}
-
-	if (toggled > 0) {
-		_st->icon.paint(p, QPoint(left, top), outerWidth);
-	}
+	// nanoGram: Material 3 checkbox.
+	const auto rect = QRectF(style::rtlrect(
+		left,
+		top,
+		_st->diameter,
+		_st->diameter,
+		outerWidth));
+	Material::PaintCheckbox(
+		p,
+		rect,
+		{ .toggled = currentAnimationValue() },
+		_untoggledOverride);
 }
 
 QSize CheckView::rippleSize() const {
@@ -395,48 +373,19 @@ void RadioView::setStyle(const style::Radio &st) {
 }
 
 void RadioView::paint(QPainter &p, int left, int top, int outerWidth) {
-	PainterHighQualityEnabler hq(p);
-
-	auto toggled = currentAnimationValue();
-	auto pen = _toggledOverride
-		? (_untoggledOverride
-			? anim::pen(*_untoggledOverride, *_toggledOverride, toggled)
-			: anim::pen(_st->untoggledFg, *_toggledOverride, toggled))
-		: (_untoggledOverride
-			? anim::pen(*_untoggledOverride, _st->toggledFg, toggled)
-			: anim::pen(_st->untoggledFg, _st->toggledFg, toggled));
-	pen.setWidth(_st->thickness);
-	p.setPen(pen);
-	p.setBrush(_st->bg);
-	//int32 skip = qCeil(_st->thickness / 2.);
-	//p.drawEllipse(_checkRect.marginsRemoved(QMargins(skip, skip, skip, skip)));
-	const auto skip = (_st->outerSkip / 10.) + (_st->thickness / 2);
-	p.drawEllipse(style::rtlrect(QRectF(left, top, _st->diameter, _st->diameter).marginsRemoved(QMarginsF(skip, skip, skip, skip)), outerWidth));
-
-	if (toggled > 0) {
-		p.setPen(Qt::NoPen);
-		p.setBrush(_toggledOverride
-			? (_untoggledOverride
-				? anim::brush(*_untoggledOverride, *_toggledOverride, toggled)
-				: anim::brush(_st->untoggledFg, *_toggledOverride, toggled))
-			: (_untoggledOverride
-				? anim::brush(*_untoggledOverride, _st->toggledFg, toggled)
-				: anim::brush(_st->untoggledFg, _st->toggledFg, toggled)));
-
-		const auto skip0 = _st->diameter / 2., skip1 = _st->skip / 10., checkSkip = skip0 * (1. - toggled) + skip1 * toggled;
-		p.drawEllipse(style::rtlrect(QRectF(left, top, _st->diameter, _st->diameter).marginsRemoved(QMarginsF(checkSkip, checkSkip, checkSkip, checkSkip)), outerWidth));
-		//int32 fskip = qFloor(checkSkip), cskip = qCeil(checkSkip);
-		//if (2 * fskip < _checkRect.width()) {
-		//	if (fskip != cskip) {
-		//		p.setOpacity(float64(cskip) - checkSkip);
-		//		p.drawEllipse(_checkRect.marginsRemoved(QMargins(fskip, fskip, fskip, fskip)));
-		//		p.setOpacity(1.);
-		//	}
-		//	if (2 * cskip < _checkRect.width()) {
-		//		p.drawEllipse(_checkRect.marginsRemoved(QMargins(cskip, cskip, cskip, cskip)));
-		//	}
-		//}
-	}
+	// nanoGram: Material 3 radio button.
+	const auto rect = QRectF(style::rtlrect(
+		left,
+		top,
+		_st->diameter,
+		_st->diameter,
+		outerWidth));
+	Material::PaintRadio(
+		p,
+		rect,
+		{ .toggled = currentAnimationValue() },
+		_untoggledOverride.value_or(_st->untoggledFg->c),
+		_toggledOverride.value_or(_st->toggledFg->c));
 }
 
 QSize RadioView::rippleSize() const {
@@ -1154,4 +1103,241 @@ void Checkbox::keyReleaseEvent(QKeyEvent *e) {
 	}
 }
 
+namespace Material {
+namespace {
+
+// Tokens from the Material 3 spec, in px at 100% scale.
+constexpr auto kTrackOutline = 2.; // SwitchTokens.TrackOutlineWidth
+constexpr auto kHoverOpacity = 0.08; // md.sys.state.hover
+constexpr auto kPressedOpacity = 0.10; // md.sys.state.pressed
+constexpr auto kDisabledOpacity = 0.38;
+constexpr auto kStateLayer = 40.; // StateLayerSize of all three controls
+constexpr auto kCheckbox = 18.; // CheckboxTokens.ContainerSize
+constexpr auto kCheckboxRadius = 2.;
+constexpr auto kCheckboxOutline = 2.; // UnselectedOutlineWidth
+constexpr auto kRadio = 20.; // RadioButtonTokens.IconSize
+constexpr auto kRadioOutline = 2.;
+constexpr auto kRadioDot = 10.;
+
+[[nodiscard]] float64 Px(float64 value) {
+	return style::ConvertScaleExact(value);
+}
+
+void PaintStateLayer(
+		QPainter &p,
+		QPointF center,
+		float64 maxRadius,
+		const ControlState &state,
+		QColor color) {
+	if (!state.hovered && !state.pressed) {
+		return;
+	}
+	color.setAlphaF(state.pressed ? kPressedOpacity : kHoverOpacity);
+	const auto radius = std::min(Px(kStateLayer) / 2., maxRadius);
+	p.setPen(Qt::NoPen);
+	p.setBrush(color);
+	p.drawEllipse(center, radius, radius);
+}
+
+void PaintCheck(QPainter &p, QPointF center, float64 size, QColor color) {
+	auto check = QPainterPath();
+	const auto l = center.x() - size / 2.;
+	const auto t = center.y() - size / 2.;
+	check.moveTo(l + size * 0.20, t + size * 0.52);
+	check.lineTo(l + size * 0.41, t + size * 0.72);
+	check.lineTo(l + size * 0.80, t + size * 0.30);
+	auto pen = QPen(color);
+	pen.setWidthF(Px(2.));
+	pen.setCapStyle(Qt::RoundCap);
+	pen.setJoinStyle(Qt::RoundJoin);
+	p.setPen(pen);
+	p.setBrush(Qt::NoBrush);
+	p.drawPath(check);
+}
+
+} // namespace
+
+QColor Mix(QColor a, QColor b, float64 ratio) {
+	const auto r = std::clamp(ratio, 0., 1.);
+	return QColor::fromRgbF(
+		a.redF() * (1. - r) + b.redF() * r,
+		a.greenF() * (1. - r) + b.greenF() * r,
+		a.blueF() * (1. - r) + b.blueF() * r,
+		a.alphaF() * (1. - r) + b.alphaF() * r);
+}
+
+bool DarkSurface() {
+	return st::windowBg->c.lightnessF() < 0.5;
+}
+
+// Neutral roles tinted by the primary color, as in the M3 tonal palettes.
+QColor Neutral(float64 towardsFg) {
+	const auto tinted = Mix(st::windowBg->c, st::windowBgActive->c, 0.04);
+	return Mix(tinted, st::windowFg->c, towardsFg);
+}
+
+QColor Outline() { // md.sys.color.outline
+	return Mix(st::windowBg->c, st::windowFg->c, 0.5);
+}
+
+void PaintSwitch(QPainter &p, QRectF track, const ControlState &state) {
+	const auto toggled = state.toggled;
+	const auto primary = st::windowBgActive->c;
+	const auto onPrimary = st::windowFgActive->c;
+	const auto outline = Outline();
+	// Track off: surface-container-highest.
+	const auto trackOff = Neutral(DarkSurface() ? 0.16 : 0.10);
+
+	PainterHighQualityEnabler hq(p);
+	p.save();
+	if (state.disabled) {
+		p.setOpacity(p.opacity() * kDisabledOpacity);
+	}
+	const auto radius = track.height() / 2.;
+	const auto scale = track.height() / 32.; // proportions of 52x32
+
+	p.setPen(Qt::NoPen);
+	p.setBrush(Mix(trackOff, primary, toggled));
+	p.drawRoundedRect(track, radius, radius);
+	if (toggled < 1.) {
+		const auto line = std::max(Px(kTrackOutline) * std::min(scale, 1.), 1.);
+		auto pen = QPen(Mix(outline, primary, toggled));
+		pen.setWidthF(line);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		const auto half = line / 2.;
+		p.drawRoundedRect(
+			track.adjusted(half, half, -half, -half),
+			radius - half,
+			radius - half);
+	}
+
+	// Handle: 16 off, 24 on, 28 pressed (of a 32 high track).
+	const auto size = scale * (state.pressed ? 28. : (16. + 8. * toggled));
+	const auto centerOff = track.left() + radius;
+	const auto centerOn = track.right() - radius;
+	const auto center = QPointF(
+		centerOff + (centerOn - centerOff) * toggled,
+		track.center().y());
+	auto handle = Mix(outline, onPrimary, toggled);
+	if (state.hovered) {
+		handle = (toggled > 0.5)
+			? Mix(onPrimary, primary, 0.12) // primary-container
+			: Mix(outline, st::windowFg->c, 0.25); // on-surface-variant
+	}
+	PaintStateLayer(
+		p,
+		center,
+		track.height() * 0.625,
+		state,
+		(toggled > 0.5) ? primary : st::windowFg->c);
+	p.setPen(Qt::NoPen);
+	p.setBrush(handle);
+	p.drawEllipse(center, size / 2., size / 2.);
+
+	// Selected icon: a check in on-primary-container, 16 of 32.
+	if (toggled > 0. && scale >= 0.55) {
+		p.setOpacity(p.opacity() * toggled);
+		PaintCheck(
+			p,
+			center,
+			16. * scale,
+			Mix(primary, st::windowFg->c, DarkSurface() ? 0. : 0.35));
+	}
+	p.restore();
+}
+
+void PaintCheckbox(
+		QPainter &p,
+		QRectF rect,
+		const ControlState &state,
+		std::optional<QColor> untoggled) {
+	const auto toggled = state.toggled;
+	const auto primary = st::windowBgActive->c;
+	const auto off = untoggled.value_or(
+		Mix(Outline(), st::windowFg->c, 0.25)); // on-surface-variant
+	const auto size = std::min({ Px(kCheckbox), rect.width(), rect.height() });
+	const auto center = rect.center();
+	const auto box = QRectF(
+		center.x() - size / 2.,
+		center.y() - size / 2.,
+		size,
+		size);
+
+	PainterHighQualityEnabler hq(p);
+	p.save();
+	if (state.disabled) {
+		p.setOpacity(p.opacity() * kDisabledOpacity);
+	}
+	PaintStateLayer(
+		p,
+		center,
+		rect.width(),
+		state,
+		(toggled > 0.5) ? primary : st::windowFg->c);
+	const auto radius = Px(kCheckboxRadius);
+	if (toggled > 0.) {
+		p.setPen(Qt::NoPen);
+		p.setBrush(Mix(off, primary, toggled));
+		p.drawRoundedRect(box, radius, radius);
+	}
+	if (toggled < 1.) {
+		const auto line = Px(kCheckboxOutline);
+		auto pen = QPen(Mix(off, primary, toggled));
+		pen.setWidthF(line);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		const auto half = line / 2.;
+		p.drawRoundedRect(
+			box.adjusted(half, half, -half, -half),
+			std::max(radius - half, 0.),
+			std::max(radius - half, 0.));
+	}
+	if (toggled > 0.) {
+		p.setOpacity(p.opacity() * toggled);
+		PaintCheck(p, center, size, st::windowFgActive->c);
+	}
+	p.restore();
+}
+
+void PaintRadio(
+		QPainter &p,
+		QRectF rect,
+		const ControlState &state,
+		QColor untoggled,
+		QColor toggled) {
+	const auto size = std::min({ Px(kRadio), rect.width(), rect.height() });
+	const auto center = rect.center();
+	const auto color = Mix(untoggled, toggled, state.toggled);
+
+	PainterHighQualityEnabler hq(p);
+	p.save();
+	if (state.disabled) {
+		p.setOpacity(p.opacity() * kDisabledOpacity);
+	}
+	PaintStateLayer(
+		p,
+		center,
+		rect.width(),
+		state,
+		(state.toggled > 0.5) ? toggled : st::windowFg->c);
+	const auto line = Px(kRadioOutline);
+	auto pen = QPen(color);
+	pen.setWidthF(line);
+	p.setPen(pen);
+	p.setBrush(Qt::NoBrush);
+	const auto ring = (size - line) / 2.;
+	p.drawEllipse(center, ring, ring);
+	if (state.toggled > 0.) {
+		const auto dot = (size * kRadioDot / kRadio) / 2. * state.toggled;
+		p.setPen(Qt::NoPen);
+		p.setBrush(color);
+		p.drawEllipse(center, dot, dot);
+	}
+	p.restore();
+}
+
+} // namespace Material
+
 } // namespace Ui
+

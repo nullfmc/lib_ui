@@ -6,6 +6,8 @@
 //
 #include "ui/widgets/box_content_divider.h"
 
+#include "ui/widgets/buttons.h"
+
 #include "styles/style_layers.h"
 #include "styles/style_widgets.h"
 #include "styles/palette.h"
@@ -29,6 +31,11 @@ BoxContentDivider::BoxContentDivider(
 void BoxContentDivider::paintEvent(QPaintEvent *e) {
 	QPainter p(this);
 
+	if (Material::PageOf(this)) {
+		// Material 3: groups are separated by space, not by shadows.
+		p.fillRect(e->rect(), Material::PageBg());
+		return;
+	}
 	p.fillRect(e->rect(), _st.bg);
 	if (_parts & RectPart::Top) {
 		paintTop(p);

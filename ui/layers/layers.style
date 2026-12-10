@@ -35,7 +35,7 @@ Box {
 }
 
 boxDuration: 200;
-boxRadius: 20px;
+boxRadius: 28px; // M3 DialogTokens.ContainerShape: CornerExtraLarge
 
 boxButtonFont: font(boxFontSize semibold);
 defaultBoxButtonTextStyle: TextStyle(semiboldTextStyle) {
@@ -43,8 +43,8 @@ defaultBoxButtonTextStyle: TextStyle(semiboldTextStyle) {
 }
 defaultBoxButton: RoundButton(defaultLightButton) {
 	width: -30px;
-	height: 34px;
-	textTop: 7px;
+	height: 40px; // M3 ButtonSmallTokens.ContainerHeight
+	textTop: 10px;
 	style: defaultBoxButtonTextStyle;
 }
 

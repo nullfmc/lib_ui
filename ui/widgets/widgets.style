@@ -713,7 +713,7 @@ defaultRippleAnimationBgOver: RippleAnimation(defaultRippleAnimation) {
 	color: windowBgOver;
 }
 
-buttonRadius: 16px;
+buttonRadius: 20px; // M3 buttons: CornerFull of a 40px container
 
 defaultActiveButton: RoundButton {
 	textFg: activeButtonFg;
@@ -725,11 +725,11 @@ defaultActiveButton: RoundButton {
 
 	numbersSkip: 7px;
 
-	width: -34px;
-	height: 34px;
+	width: -48px; // M3: 24px leading and trailing space
+	height: 40px; // M3 ButtonSmallTokens.ContainerHeight
 	padding: margins(0px, 0px, 0px, 0px);
 
-	textTop: 8px;
+	textTop: 11px;
 
 	iconPosition: point(0px, 0px);
 
@@ -992,7 +992,7 @@ defaultPopupMenu: PopupMenu {
 
 	menu: defaultMenu;
 
-	radius: 8px;
+	radius: 4px; // M3 MenuTokens.ContainerShape: CornerExtraSmall
 	duration: 150;
 	showDuration: 200;
 }

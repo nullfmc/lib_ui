@@ -16,8 +16,10 @@
 #include "ui/rect.h"
 #include "ui/qt_object_factory.h"
 #include "ui/round_rect.h"
+#include "styles/palette.h"
 
 #include <QtGui/QtEvents>
+#include <QtGui/QPainterPath>
 
 namespace Ui {
 namespace {
@@ -58,7 +60,116 @@ protected:
 
 };
 
+
+// Material 3 (nanoGram): tokens from the M3 spec, in px at 100% scale.
+constexpr auto kMaterialPageProperty = "nanoMaterialPage";
+constexpr auto kOuterRadius = 16; // ListTokens.ContainerShape: CornerLarge
+constexpr auto kInnerRadius = 4; // Expressive item shape: CornerExtraSmall
+constexpr auto kSegmentedGap = 2; // ListTokens.SegmentedGap
+constexpr auto kTrackWidth = 52; // SwitchTokens.TrackWidth
+constexpr auto kTrackHeight = 32; // SwitchTokens.TrackHeight
+constexpr auto kHoverOpacity = 0.08; // md.sys.state.hover
+constexpr auto kPressedOpacity = 0.10; // md.sys.state.pressed
+
+using Material::Mix;
+using Material::DarkSurface;
+using Material::Neutral;
+
+[[nodiscard]] QPainterPath SegmentPath(QRectF r, bool above, bool below) {
+	const auto outer = style::ConvertScaleExact(kOuterRadius);
+	const auto inner = style::ConvertScaleExact(kInnerRadius);
+	const auto top = above ? inner : outer;
+	const auto bottom = below ? inner : outer;
+	auto path = QPainterPath();
+	path.moveTo(r.left() + top, r.top());
+	path.lineTo(r.right() - top, r.top());
+	path.arcTo(r.right() - 2 * top, r.top(), 2 * top, 2 * top, 90, -90);
+	path.lineTo(r.right(), r.bottom() - bottom);
+	path.arcTo(
+		r.right() - 2 * bottom,
+		r.bottom() - 2 * bottom,
+		2 * bottom,
+		2 * bottom,
+		0,
+		-90);
+	path.lineTo(r.left() + bottom, r.bottom());
+	path.arcTo(
+		r.left(),
+		r.bottom() - 2 * bottom,
+		2 * bottom,
+		2 * bottom,
+		270,
+		-90);
+	path.lineTo(r.left(), r.top() + top);
+	path.arcTo(r.left(), r.top(), 2 * top, 2 * top, 180, -90);
+	path.closeSubpath();
+	return path;
+}
+
+struct Segment {
+	bool above = false;
+	bool below = false;
+};
+
+// Buttons that touch each other form one group of the segmented list.
+[[nodiscard]] Segment SegmentOf(const QWidget *button, QWidget *page) {
+	auto result = Segment();
+	const auto mine = QRect(button->mapTo(page, QPoint()), button->size());
+	const auto all = page->findChildren<QWidget*>();
+	for (const auto other : all) {
+		if (!dynamic_cast<SettingsButton*>(other)) {
+			continue;
+		} else if (other == button
+			|| other->height() <= 0
+			|| !other->isVisibleTo(page)) {
+			continue;
+		}
+		const auto r = QRect(other->mapTo(page, QPoint()), other->size());
+		if (r.x() + r.width() <= mine.x()
+			|| mine.x() + mine.width() <= r.x()) {
+			continue;
+		}
+		if (std::abs(r.y() + r.height() - mine.y()) <= 1) {
+			result.above = true;
+		}
+		if (std::abs(mine.y() + mine.height() - r.y()) <= 1) {
+			result.below = true;
+		}
+	}
+	return result;
+}
+
 } // namespace
+
+namespace Material {
+
+void MarkPage(not_null<QWidget*> page) {
+	page->setProperty(kMaterialPageProperty, true);
+}
+
+QWidget *PageOf(const QWidget *widget) {
+	for (auto w = widget ? widget->parentWidget() : nullptr
+		; w
+		; w = w->parentWidget()) {
+		if (w->property(kMaterialPageProperty).toBool()) {
+			return w;
+		}
+		if (w->isWindow()) {
+			break;
+		}
+	}
+	return nullptr;
+}
+
+QColor PageBg() { // surface-container (light) / surface (dark)
+	return DarkSurface() ? Neutral(0.) : Neutral(0.06);
+}
+
+QColor CardBg() { // surface-bright (light) / surface-container-high (dark)
+	return DarkSurface() ? Neutral(0.08) : st::windowBg->c;
+}
+
+} // namespace Material
 
 LinkButton::LinkButton(
 	QWidget *parent,
@@ -993,9 +1104,34 @@ void SettingsButton::paintEvent(QPaintEvent *e) {
 	Painter p(this);
 
 	const auto paintOver = (isOver() || isDown()) && !isDisabled();
-	paintBg(p, e->rect(), paintOver);
-
-	paintRipple(p, 0, 0);
+	if (const auto page = Material::PageOf(this)) {
+		// Segmented list item: a card in a group, the state layer on top.
+		const auto segment = SegmentOf(this, page);
+		const auto gap = style::ConvertScale(kSegmentedGap);
+		const auto card = QRectF(rect()).adjusted(
+			0,
+			segment.above ? (gap - gap / 2) : 0,
+			0,
+			segment.below ? -(gap / 2) : 0);
+		const auto path = SegmentPath(card, segment.above, segment.below);
+		p.fillRect(e->rect(), Material::PageBg());
+		auto hq = PainterHighQualityEnabler(p);
+		p.fillPath(path, Material::CardBg());
+		if (paintOver) {
+			auto layer = st::windowFg->c;
+			layer.setAlphaF(kHoverOpacity);
+			p.fillPath(path, layer);
+		}
+		p.save();
+		p.setClipPath(path);
+		auto ripple = st::windowFg->c;
+		ripple.setAlphaF(kPressedOpacity);
+		paintRipple(p, 0, 0, &ripple);
+		p.restore();
+	} else {
+		paintBg(p, e->rect(), paintOver);
+		paintRipple(p, 0, 0);
+	}
 
 	const auto outerw = width();
 	paintText(p, paintOver, outerw);
@@ -1032,20 +1168,46 @@ int SettingsButton::textAvailableWidth(int outerw) const {
 	return outerw
 		- _padding.left()
 		- _padding.right()
-		- (_toggle ? (_st.toggleSkip + _toggle->getSize().width()) : 0);
+		- (_toggle ? (_st.toggleSkip + toggleSize().width()) : 0);
 }
 
 void SettingsButton::paintToggle(Painter &p, int outerw) const {
 	if (_toggle) {
 		auto rect = toggleRect();
-		_toggle->paint(p, rect.left(), rect.top(), outerw);
+		if (material()) {
+			paintMaterialSwitch(p, rect);
+		} else {
+			_toggle->paint(p, rect.left(), rect.top(), outerw);
+		}
 	}
+}
+
+bool SettingsButton::material() const {
+	return Material::PageOf(this) != nullptr;
+}
+
+QSize SettingsButton::toggleSize() const {
+	Expects(_toggle != nullptr);
+
+	return material()
+		? style::ConvertScale(QSize(kTrackWidth, kTrackHeight))
+		: _toggle->getSize();
+}
+
+void SettingsButton::paintMaterialSwitch(QPainter &p, QRect rect) const {
+	const auto disabled = isDisabled() || _toggle->locked();
+	Material::PaintSwitch(p, QRectF(rect), {
+		.toggled = _toggle->currentAnimationValue(),
+		.hovered = (isOver() || isDown()) && !disabled,
+		.pressed = isDown() && !disabled,
+		.disabled = disabled,
+	});
 }
 
 QRect SettingsButton::toggleRect() const {
 	Expects(_toggle != nullptr);
 
-	auto size = _toggle->getSize();
+	auto size = toggleSize();
 	auto left = width() - _st.toggleSkip - size.width();
 	auto top = (height() - size.height()) / 2;
 	return { QPoint(left, top), size };

@@ -152,6 +152,9 @@ public:
 	QImage prepareRippleMask() const override;
 	bool checkRippleStartPosition(QPoint position) const override;
 	void setLocked(bool locked);
+	[[nodiscard]] bool locked() const {
+		return _locked;
+	}
 
 private:
 	void paintXV(QPainter &p, int left, int top, int outerWidth, float64 toggled, const QBrush &brush);
@@ -461,4 +464,38 @@ public:
 
 };
 
+// nanoGram: Material 3 selection controls, sized by the given rect.
+namespace Material {
+
+[[nodiscard]] QColor Mix(QColor a, QColor b, float64 ratio);
+[[nodiscard]] bool DarkSurface();
+[[nodiscard]] QColor Neutral(float64 towardsFg);
+[[nodiscard]] QColor Outline();
+
+struct ControlState {
+	float64 toggled = 0.;
+	bool hovered = false;
+	bool pressed = false;
+	bool disabled = false;
+};
+
+// Switch: the track fills the rect, 52x32 in the M3 spec.
+void PaintSwitch(QPainter &p, QRectF track, const ControlState &state);
+// Checkbox: 18px box with 2px corners, centered in the rect.
+void PaintCheckbox(
+	QPainter &p,
+	QRectF rect,
+	const ControlState &state,
+	std::optional<QColor> untoggled = std::nullopt);
+// Radio: 20px ring with a 10px dot, centered in the rect.
+void PaintRadio(
+	QPainter &p,
+	QRectF rect,
+	const ControlState &state,
+	QColor untoggled,
+	QColor toggled);
+
+} // namespace Material
+
 } // namespace Ui
+
