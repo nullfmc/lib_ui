@@ -6,6 +6,8 @@
 //
 #include "ui/widgets/side_bar_button.h"
 
+#include <QtGui/QPainterPath>
+
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
 #include "styles/style_widgets.h"
@@ -167,21 +169,35 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
 	const auto clip = e->rect();
 
 	const auto &bg = _active ? _st.textBgActive : _st.textBg;
-	p.fillRect(clip, _st.textBg);
-	if (_active) {
-		// nanoGram: Material navigation rail indicator
-		auto hq = PainterHighQualityEnabler(p);
-		const auto skip = style::ConvertScale(5);
-		const auto radius = style::ConvertScale(16);
-		p.setPen(Qt::NoPen);
-		p.setBrush(bg);
-		p.drawRoundedRect(
-			rect().adjusted(skip, skip / 2, -skip, -skip / 2),
-			radius,
-			radius);
+	if (!_nanoExternal) {
+		p.fillRect(clip, _st.textBg);
 	}
 
+	// nanoGram: Material 3 navigation rail. The indicator is a pill around
+	// the icon and its label, hover is a state layer of the same shape and
+	// the ripple stays inside it.
+	auto pill = QPainterPath();
+	{
+		const auto r = nanoIndicatorRadius();
+		pill.addRoundedRect(QRectF(nanoIndicatorRect()), r, r);
+	}
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		if (_active && !_nanoExternal) {
+			p.setBrush(bg);
+			p.drawPath(pill);
+		} else if (!_active && (isOver() || isDown())) {
+			auto layer = _st.textFg->c;
+			layer.setAlphaF(0.08);
+			p.setBrush(layer);
+			p.drawPath(pill);
+		}
+	}
+	p.save();
+	p.setClipPath(pill);
 	RippleButton::paintRipple(p, 0, 0);
+	p.restore();
 
 	if (_lock.locked) {
 		p.setOpacity(kPremiumLockedOpacity);
@@ -260,6 +276,39 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
 		}
 		p.drawImage(0, 0, icon);
 	}
+}
+
+void SideBarButton::setNanoExternalIndicator(bool external) {
+	_nanoExternal = external;
+	setAttribute(Qt::WA_OpaquePaintEvent, !external);
+	update();
+}
+
+QRect SideBarButton::nanoIndicatorRect() const {
+	if (_showIcon && _showText) {
+		const auto skip = style::ConvertScale(6);
+		const auto top = std::max(iconTop() - skip, 0);
+		const auto bottom = std::min(
+			_st.textTop + _st.style.font->height + skip,
+			height());
+		return QRect(skip, top, width() - 2 * skip, bottom - top);
+	} else if (_showIcon) {
+		const auto w = std::min(
+			style::ConvertScale(56),
+			width() - style::ConvertScale(8));
+		const auto h = std::min(
+			style::ConvertScale(56),
+			height() - style::ConvertScale(8));
+		return QRect((width() - w) / 2, (height() - h) / 2, w, h);
+	}
+	const auto skip = style::ConvertScale(5);
+	return rect().adjusted(skip, skip / 2, -skip, -skip / 2);
+}
+
+int SideBarButton::nanoIndicatorRadius() const {
+	return (_showIcon && !_showText)
+		? (nanoIndicatorRect().height() / 2)
+		: style::ConvertScale(18);
 }
 
 const style::icon &SideBarButton::computeIcon() const {

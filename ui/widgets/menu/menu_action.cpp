@@ -10,6 +10,7 @@
 #include "ui/painter.h"
 
 #include <QtGui/QtEvents>
+#include <QtGui/QPainterPath>
 
 namespace Ui::Menu {
 namespace {
@@ -96,12 +97,18 @@ void Action::paintEvent(QPaintEvent *e) {
 }
 
 void Action::paintBackground(QPainter &p, bool selected) {
-	if (selected && _st.itemBgOver->c.alpha() < 255) {
-		p.fillRect(0, 0, width(), _height, _st.itemBg);
+	// nanoGram: Material 3 menu, the hovered item is an inset pill
+	p.fillRect(QRect(0, 0, width(), _height), _st.itemBg);
+	if (selected) {
+		const auto skipX = style::ConvertScale(6);
+		const auto skipY = style::ConvertScale(1);
+		const auto r = QRectF(skipX, skipY, width() - 2 * skipX, _height - 2 * skipY);
+		const auto radius = std::min(r.height() / 2., double(style::ConvertScale(12)));
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(_st.itemBgOver);
+		p.drawRoundedRect(r, radius, radius);
 	}
-	p.fillRect(
-		QRect(0, 0, width(), _height),
-		selected ? _st.itemBgOver : _st.itemBg);
 }
 
 void Action::paintText(Painter &p) {
@@ -118,7 +125,16 @@ void Action::paint(Painter &p) {
 	const auto selected = isSelected();
 	paintBackground(p, selected);
 	if (enabled) {
+		const auto skipX = style::ConvertScale(6);
+		const auto skipY = style::ConvertScale(1);
+		auto clip = QPainterPath();
+		const auto r = QRectF(skipX, skipY, width() - 2 * skipX, _height - 2 * skipY);
+		const auto radius = std::min(r.height() / 2., double(style::ConvertScale(12)));
+		clip.addRoundedRect(r, radius, radius);
+		p.save();
+		p.setClipPath(clip);
 		RippleButton::paintRipple(p, 0, 0);
+		p.restore();
 	}
 	if (const auto icon = (selected ? _iconOver : _icon)) {
 		icon->paint(p, _st.itemIconPosition, width());

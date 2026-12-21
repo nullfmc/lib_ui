@@ -30,6 +30,11 @@ public:
 
 	void setActive(bool active);
 	void setBadge(const QString &badge, bool muted);
+	// nanoGram: the parent paints a moving active indicator itself.
+	void setNanoExternalIndicator(bool external);
+	[[nodiscard]] QRect nanoIndicatorRect() const;
+	[[nodiscard]] int nanoIndicatorRadius() const;
+
 	void setIconOverride(
 		const style::icon *iconOverride,
 		const style::icon *iconOverrideActive = nullptr);
@@ -66,6 +71,7 @@ private:
 	QImage _iconCacheActive;
 	int _iconCacheBadgeWidth = 0;
 	bool _active = false;
+	bool _nanoExternal = false;
 	bool _badgeMuted = false;
 	bool _showIcon = true;
 	bool _showText = true;

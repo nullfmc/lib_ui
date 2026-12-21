@@ -992,7 +992,7 @@ defaultPopupMenu: PopupMenu {
 
 	menu: defaultMenu;
 
-	radius: 4px; // M3 MenuTokens.ContainerShape: CornerExtraSmall
+	radius: 12px; // nanoGram: M3 Expressive menus, corner medium
 	duration: 150;
 	showDuration: 200;
 }
