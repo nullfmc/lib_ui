@@ -75,6 +75,7 @@ ResolvedFont::ResolvedFont(FontResolveResult result, FontVariants *modified)
 namespace {
 
 bool Started = false;
+QString NanoFamily;
 
 base::flat_map<QString, int> FontFamilyIndices;
 std::vector<QString> FontFamilies;
@@ -318,7 +319,7 @@ struct Metrics {
 	} else if (overriden) {
 		font.setFamily(family);
 	} else {
-		font.setFamily("Google Sans"_q);
+		font.setFamily(NanoFamily.isEmpty() ? u"Google Sans"_q : NanoFamily);
 	}
 	font.setPixelSize(size);
 
@@ -365,6 +366,10 @@ struct Metrics {
 
 } // namespace
 
+void SetNanoFamily(const QString &family) {
+	NanoFamily = family;
+}
+
 void StartFonts() {
 	if (Started) {
 		return;
@@ -392,6 +397,10 @@ void StartFonts() {
 	}
 
 	QFont::insertSubstitution(name, u"Vazirmatn UI NL"_q);
+	QFont::insertSubstitutions(u"Inter"_q, {
+		name,
+		u"Vazirmatn UI NL"_q,
+	});
 	QFont::insertSubstitutions(u"Google Sans"_q, {
 		name,
 		u"Vazirmatn UI NL"_q,
@@ -579,6 +588,14 @@ const FontResolveResult *FindAdjustResult(const QFont &font) {
 	return (i != end(internal::QtFontsKeys))
 		? &internal::FontsByKey[i->second]->result
 		: nullptr;
+}
+
+} // namespace style
+
+namespace style {
+
+void SetNanoFontFamily(const QString &family) {
+	internal::SetNanoFamily(family);
 }
 
 } // namespace style

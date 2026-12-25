@@ -6,6 +6,9 @@
 //
 #include "ui/widgets/popup_menu.h"
 
+#include "ui/nano_cupertino.h"
+#include "styles/palette.h"
+
 #include "base/platform/base_platform_info.h"
 #include "base/invoke_queued.h"
 #include "base/weak_qptr.h"
@@ -162,6 +165,17 @@ void PopupMenu::init() {
 	setMouseTracking(true);
 
 	hide();
+
+	// nanoGram: a sheet of glass over the items, below the corners
+	Cupertino::AttachSheet({
+		.widget = this,
+		.inner = [=] { return _inner; },
+		.suitable = [=] {
+			return _useTransparency
+				&& (_st.menu.itemBg->c == st::windowBg->c);
+		},
+		.radius = _st.radius,
+	});
 
 	setAttribute(Qt::WA_NoSystemBackground, true);
 

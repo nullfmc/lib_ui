@@ -353,22 +353,34 @@ void DefaultWindowHelper::init() {
 		setGeometry(_lastGeometry);
 	}, window()->lifetime());
 
+	// nanoGram: the content may have its own window buttons, the title
+	// then stays (with the shadow and the resizing), but takes no space.
+	const auto nanoHidden = window()->lifetime().make_state<
+		rpl::variable<bool>>(window()->property("nanoTitleHidden").toBool());
+	window()->events() | rpl::filter([](not_null<QEvent*> e) {
+		return (e->type() == QEvent::DynamicPropertyChange);
+	}) | rpl::on_next([=] {
+		*nanoHidden = window()->property("nanoTitleHidden").toBool();
+	}, window()->lifetime());
+
 	rpl::combine(
 		window()->widthValue(),
 		_windowState.value(),
 		_title->shownValue(),
-		_title->layout().value()
+		_title->layout().value(),
+		nanoHidden->value()
 	) | rpl::on_next([=](
 			int width,
 			Qt::WindowStates windowState,
 			bool shown,
-			TitleControls::Layout controlsLayout) {
+			TitleControls::Layout controlsLayout,
+			bool hidden) {
 		const auto area = resizeArea();
 		_title->setGeometry(
 			area.left(),
 			area.top(),
 			width - area.left() - area.right(),
-			_title->controlsGeometry().height()
+			(!hidden && _title->controlsGeometry().height())
 				? _title->st()->height
 				: 0);
 	}, _title->lifetime());
@@ -595,7 +607,9 @@ void DefaultWindowHelper::setTitleStyle(const style::WindowTitle &st) {
 		area.left(),
 		area.top(),
 		window()->width() - area.left() - area.right(),
-		_title->st()->height);
+		(window()->property("nanoTitleHidden").toBool()
+			? 0
+			: _title->st()->height));
 }
 
 void DefaultWindowHelper::setNativeFrame(bool enabled) {

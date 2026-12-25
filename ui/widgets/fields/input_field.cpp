@@ -1990,9 +1990,14 @@ InputField::InputField(
 		}
 	}
 
-	if (_st.textBg->c.alphaF() >= 1. && !_st.borderRadius) {
-		setAttribute(Qt::WA_OpaquePaintEvent);
-	}
+	// nanoGram: the palette may make the background transparent later.
+	rpl::single(rpl::empty) | rpl::then(
+		style::PaletteChanged()
+	) | rpl::on_next([=] {
+		setAttribute(
+			Qt::WA_OpaquePaintEvent,
+			(_st.textBg->c.alphaF() >= 1.) && !_st.borderRadius);
+	}, lifetime());
 
 	_inner->setFont(_st.style.font->f);
 	_inner->setAlignment(_st.textAlign);

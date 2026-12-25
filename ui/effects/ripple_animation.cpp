@@ -7,6 +7,7 @@
 #include "ui/effects/ripple_animation.h"
 
 #include "ui/effects/animations.h"
+#include "ui/nano_cupertino.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "ui/image/image_prepare.h"
@@ -48,6 +49,7 @@ private:
 	int _radiusFrom = 0;
 	int _radiusTo = 0;
 
+	bool _flat = false; // nanoGram: glass mode, no circle, just a soft light
 	bool _hiding = false;
 	Ui::Animations::Simple _show;
 	Ui::Animations::Simple _hide;
@@ -82,6 +84,11 @@ RippleAnimation::Ripple::Ripple(
 			style::point::dotProduct(_origin - point, _origin - point));
 	}
 	_radiusTo = int(base::SafeRound(sqrt(_radiusTo)));
+	if (Cupertino::Enabled()) {
+		_flat = true;
+		_radiusTo += 1;
+		_radiusFrom = _radiusTo;
+	}
 
 	_show.start(_update, 0., 1., _st.showDuration, anim::easeOutQuint);
 }
@@ -103,7 +110,8 @@ void RippleAnimation::Ripple::paint(
 		QPainter &p,
 		const QPixmap &mask,
 		const QColor *colorOverride) {
-	auto opacity = _hide.value(_hiding ? 0. : 1.);
+	auto opacity = _hide.value(_hiding ? 0. : 1.)
+		* (_flat ? _show.value(1.) : 1.);
 	if (opacity == 0.) {
 		return;
 	}

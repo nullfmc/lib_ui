@@ -6,6 +6,8 @@
 //
 #include "ui/widgets/checkbox.h"
 
+#include "ui/nano_cupertino.h"
+
 #include "ui/effects/ripple_animation.h"
 #include "ui/screen_reader_mode.h"
 #include "ui/basic_click_handlers.h"
@@ -1180,7 +1182,83 @@ QColor Outline() { // md.sys.color.outline
 	return Mix(st::windowBg->c, st::windowFg->c, 0.5);
 }
 
+namespace {
+
+// nanoGram: the switch of iOS 26, a wide glass drop on a capsule.
+void PaintGlassSwitch(QPainter &p, QRectF rect, const ControlState &state) {
+	const auto dark = DarkSurface();
+	const auto height = std::min(rect.height() * 0.78, rect.width() * 0.46);
+	const auto width = std::min(rect.width(), height * 2.2);
+	const auto track = QRectF(
+		rect.right() + 1. - width,
+		rect.center().y() - height / 2.,
+		width,
+		height);
+	const auto off = dark ? QColor(255, 255, 255, 44) : QColor(120, 120, 128, 56);
+	const auto toggled = state.toggled;
+
+	PainterHighQualityEnabler hq(p);
+	p.save();
+	if (state.disabled) {
+		p.setOpacity(p.opacity() * 0.45);
+	}
+	p.setPen(Qt::NoPen);
+	p.setBrush(Mix(off, st::windowBgActive->c, toggled));
+	p.drawRoundedRect(track, height / 2., height / 2.);
+
+	const auto skip = height * 0.08;
+	const auto knobHeight = height - 2. * skip;
+	const auto knobWidth = knobHeight * (state.pressed ? 1.7 : 1.45);
+	const auto knob = QRectF(
+		track.x() + skip + (width - 2. * skip - knobWidth) * toggled,
+		track.y() + skip,
+		knobWidth,
+		knobHeight);
+	const auto radius = knobHeight / 2.;
+	p.setBrush(QColor(0, 0, 0, 14));
+	p.drawRoundedRect(knob.adjusted(-0.7, 0.2, 0.7, 1.6), radius, radius);
+	p.setBrush(QColor(255, 255, 255, state.pressed ? 205 : 255));
+	p.drawRoundedRect(knob, radius, radius);
+	p.restore();
+}
+
+// A round check mark like in the lists of iOS.
+void PaintGlassCheck(
+		QPainter &p,
+		QRectF rect,
+		const ControlState &state,
+		QColor untoggled,
+		QColor toggled) {
+	const auto size = std::min({ Px(20.), rect.width(), rect.height() });
+	const auto center = rect.center();
+	PainterHighQualityEnabler hq(p);
+	p.save();
+	if (state.disabled) {
+		p.setOpacity(p.opacity() * 0.45);
+	}
+	untoggled.setAlphaF(untoggled.alphaF() * 0.6);
+	p.setPen(QPen(untoggled, Px(1.5)));
+	p.setBrush(Qt::NoBrush);
+	const auto outer = (size - Px(1.5)) / 2.;
+	p.drawEllipse(center, outer, outer);
+	if (state.toggled > 0.) {
+		const auto radius = size / 2. * state.toggled;
+		p.setPen(Qt::NoPen);
+		p.setBrush(toggled);
+		p.drawEllipse(center, radius, radius);
+		p.setOpacity(p.opacity() * state.toggled);
+		PaintCheck(p, center, size * 0.8, st::windowFgActive->c);
+	}
+	p.restore();
+}
+
+} // namespace
+
 void PaintSwitch(QPainter &p, QRectF track, const ControlState &state) {
+	if (Cupertino::Enabled()) {
+		PaintGlassSwitch(p, track, state);
+		return;
+	}
 	const auto toggled = state.toggled;
 	const auto primary = st::windowBgActive->c;
 	const auto onPrimary = st::windowFgActive->c;
@@ -1252,6 +1330,15 @@ void PaintCheckbox(
 		QRectF rect,
 		const ControlState &state,
 		std::optional<QColor> untoggled) {
+	if (Cupertino::Enabled()) {
+		PaintGlassCheck(
+			p,
+			rect,
+			state,
+			untoggled.value_or(Outline()),
+			st::windowBgActive->c);
+		return;
+	}
 	const auto toggled = state.toggled;
 	const auto primary = st::windowBgActive->c;
 	const auto off = untoggled.value_or(
@@ -1306,6 +1393,10 @@ void PaintRadio(
 		const ControlState &state,
 		QColor untoggled,
 		QColor toggled) {
+	if (Cupertino::Enabled()) {
+		PaintGlassCheck(p, rect, state, untoggled, toggled);
+		return;
+	}
 	const auto size = std::min({ Px(kRadio), rect.width(), rect.height() });
 	const auto center = rect.center();
 	const auto color = Mix(untoggled, toggled, state.toggled);

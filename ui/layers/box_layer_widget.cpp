@@ -6,6 +6,8 @@
 //
 #include "ui/layers/box_layer_widget.h"
 
+#include "ui/nano_cupertino.h"
+
 #include "ui/effects/radial_animation.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -53,6 +55,15 @@ BoxLayerWidget::BoxLayerWidget(
 
 	updateMaxRealHeight();
 	_content->setDelegate(this);
+
+	Cupertino::AttachSheet({
+		.widget = this,
+		.inner = [=] { return rect(); },
+		.suitable = [=] {
+			return !_customCornersFilling && (st().bg->c == st::boxBg->c);
+		},
+		.radius = st::boxRadius,
+	});
 }
 
 BoxLayerWidget::~BoxLayerWidget() = default;

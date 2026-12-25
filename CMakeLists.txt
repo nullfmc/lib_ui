@@ -269,6 +269,10 @@ PRIVATE
     ui/widgets/pill_tabs.cpp
     ui/widgets/pill_tabs.h
     ui/widgets/popup_menu.cpp
+    nano/nano_glass_render.cpp
+    nano/nano_glass_render.h
+    ui/nano_cupertino.cpp
+    ui/nano_cupertino.h
     ui/widgets/popup_menu.h
     ui/widgets/rp_window.cpp
     ui/widgets/rp_window.h

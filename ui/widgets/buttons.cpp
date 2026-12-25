@@ -6,6 +6,8 @@
 //
 #include "ui/widgets/buttons.h"
 
+#include "ui/nano_cupertino.h"
+
 #include "ui/effects/ripple_animation.h"
 #include "ui/effects/cross_animation.h"
 #include "ui/effects/numbers_animation.h"
@@ -77,7 +79,9 @@ using Material::Neutral;
 
 [[nodiscard]] QPainterPath SegmentPath(QRectF r, bool above, bool below) {
 	const auto outer = style::ConvertScaleExact(kOuterRadius);
-	const auto inner = style::ConvertScaleExact(kInnerRadius);
+	const auto inner = Cupertino::Enabled()
+		? 0.
+		: style::ConvertScaleExact(kInnerRadius);
 	const auto top = above ? inner : outer;
 	const auto bottom = below ? inner : outer;
 	auto path = QPainterPath();
@@ -162,10 +166,16 @@ QWidget *PageOf(const QWidget *widget) {
 }
 
 QColor PageBg() { // surface-container (light) / surface (dark)
+	if (Cupertino::Enabled()) {
+		return QColor(0, 0, 0, 0); // the page paints frosted glass
+	}
 	return DarkSurface() ? Neutral(0.) : Neutral(0.06);
 }
 
 QColor CardBg() { // surface-bright (light) / surface-container-high (dark)
+	if (Cupertino::Enabled()) {
+		return QColor(255, 255, 255, DarkSurface() ? 20 : 176);
+	}
 	return DarkSurface() ? Neutral(0.08) : st::windowBg->c;
 }
 
@@ -1107,7 +1117,8 @@ void SettingsButton::paintEvent(QPaintEvent *e) {
 	if (const auto page = Material::PageOf(this)) {
 		// Segmented list item: a card in a group, the state layer on top.
 		const auto segment = SegmentOf(this, page);
-		const auto gap = style::ConvertScale(kSegmentedGap);
+		const auto glass = Cupertino::Enabled();
+		const auto gap = glass ? 0 : style::ConvertScale(kSegmentedGap);
 		const auto card = QRectF(rect()).adjusted(
 			0,
 			segment.above ? (gap - gap / 2) : 0,
@@ -1128,6 +1139,12 @@ void SettingsButton::paintEvent(QPaintEvent *e) {
 		ripple.setAlphaF(kPressedOpacity);
 		paintRipple(p, 0, 0, &ripple);
 		p.restore();
+		if (glass && segment.below) {
+			auto line = st::windowFg->c;
+			line.setAlphaF(0.09);
+			const auto left = _padding.left();
+			p.fillRect(left, height() - 1, width() - left, 1, line);
+		}
 	} else {
 		paintBg(p, e->rect(), paintOver);
 		paintRipple(p, 0, 0);
@@ -1196,6 +1213,46 @@ QSize SettingsButton::toggleSize() const {
 
 void SettingsButton::paintMaterialSwitch(QPainter &p, QRect rect) const {
 	const auto disabled = isDisabled() || _toggle->locked();
+	if (Cupertino::Enabled()) {
+		const auto height = rect.height() * 0.8;
+		const auto width = height * 2.15;
+		const auto track = QRectF(
+			rect.x() + rect.width() - width,
+			rect.y() + (rect.height() - height) / 2.,
+			width,
+			height);
+		const auto skip = height * 0.08;
+		const auto knob = QSizeF((height - 2. * skip) * 1.5, height - 2. * skip);
+		const auto from = track.x() + skip + knob.width() / 2.;
+		const auto till = track.x() + width - skip - knob.width() / 2.;
+		const auto x = _toggle->checked() ? till : from;
+		const auto off = DarkSurface()
+			? QColor(74, 82, 93)
+			: QColor(214, 214, 220);
+		const auto on = st::windowBgActive->c;
+		p.save();
+		if (disabled) {
+			p.setOpacity(p.opacity() * 0.45);
+		}
+		const auto raw = const_cast<SettingsButton*>(this);
+		Cupertino::PaintDrop(p, raw, {
+			.place = QRectF(
+				x - knob.width() / 2.,
+				track.y() + skip,
+				knob.width(),
+				knob.height()),
+			.held = isDown() && !disabled,
+			.track = [=](QPainter &q, double at) {
+				auto hq = PainterHighQualityEnabler(q);
+				q.setPen(Qt::NoPen);
+				q.setBrush(Mix(off, on, (at - from) / (till - from)));
+				q.drawRoundedRect(track, height / 2., height / 2.);
+			},
+			.repaint = [=] { raw->update(); },
+		});
+		p.restore();
+		return;
+	}
 	Material::PaintSwitch(p, QRectF(rect), {
 		.toggled = _toggle->currentAnimationValue(),
 		.hovered = (isOver() || isDown()) && !disabled,
