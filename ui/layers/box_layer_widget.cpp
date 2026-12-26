@@ -56,6 +56,10 @@ BoxLayerWidget::BoxLayerWidget(
 	updateMaxRealHeight();
 	_content->setDelegate(this);
 
+	// The radius is bigger than the top margin, an opaque content
+	// would cover the round corners of the box with square ones.
+	_content->setAttribute(Qt::WA_OpaquePaintEvent, false);
+
 	Cupertino::AttachSheet({
 		.widget = this,
 		.inner = [=] { return rect(); },
