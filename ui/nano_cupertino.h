@@ -32,6 +32,10 @@ namespace Ui::Cupertino {
 [[nodiscard]] bool Enabled();
 void SetEnabled(bool enabled);
 
+// Pages and cards take plain palette colors, without the accent tint.
+[[nodiscard]] bool PlainSurfaces();
+void SetPlainSurfaces(bool plain);
+
 // Turns an opaque panel to a sheet of glass: the blurred window behind it
 // shines through the finished picture of the panel, whatever paints it.
 struct SheetDescriptor {

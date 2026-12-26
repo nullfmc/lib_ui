@@ -169,12 +169,18 @@ QColor PageBg() { // surface-container (light) / surface (dark)
 	if (Cupertino::Enabled()) {
 		return QColor(0, 0, 0, 0); // the page paints frosted glass
 	}
+	if (Cupertino::PlainSurfaces()) {
+		return st::boxDividerBg->c;
+	}
 	return DarkSurface() ? Neutral(0.) : Neutral(0.06);
 }
 
 QColor CardBg() { // surface-bright (light) / surface-container-high (dark)
 	if (Cupertino::Enabled()) {
 		return QColor(255, 255, 255, DarkSurface() ? 20 : 176);
+	}
+	if (Cupertino::PlainSurfaces()) {
+		return st::windowBg->c;
 	}
 	return DarkSurface() ? Neutral(0.08) : st::windowBg->c;
 }

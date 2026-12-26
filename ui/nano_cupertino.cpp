@@ -400,6 +400,20 @@ void SetEnabled(bool enabled) {
 	EnabledValue = enabled;
 }
 
+namespace {
+
+auto PlainSurfacesValue = false;
+
+} // namespace
+
+bool PlainSurfaces() {
+	return PlainSurfacesValue;
+}
+
+void SetPlainSurfaces(bool plain) {
+	PlainSurfacesValue = plain;
+}
+
 void AttachSheet(SheetDescriptor &&descriptor) {
 	const auto parent = descriptor.widget;
 	CreateChild<Sheet>(parent.get(), std::move(descriptor));
