@@ -130,6 +130,7 @@ bool palette::load(const QByteArray &cache) {
 		setData(i, { p[i * 4 + 0], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3] });
 	}
 	_identity = NextIdentity();
+	finalize(); // all the colors are here, so it can be read right away
 	return true;
 }
 
